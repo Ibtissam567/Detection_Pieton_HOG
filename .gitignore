@@ -1,0 +1,19 @@
+# MATLAB
+*.asv
+*.mex*
+slprj/
+
+# Cache des descripteurs HOG (régénéré par la partie 3)
+data/hog_data.mat
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# Système
+.DS_Store
+Thumbs.db
+*.listing

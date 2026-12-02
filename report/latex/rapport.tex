@@ -1,0 +1,916 @@
+%==============================================================================
+%  Détection de piétons par histogrammes de gradients orientés (HOG)
+%  Compte rendu de TP — Traitement d'images — Ibtissam EDDADSI
+%  Compilation : xelatex rapport.tex   (deux passes pour le sommaire)
+%==============================================================================
+\documentclass[11pt,a4paper]{article}
+
+%------------------------------------------------------------------ Polices ---
+\usepackage{mathpazo}
+\usepackage[no-math]{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{Fira Sans}[BoldFont={Fira Sans SemiBold}]
+\setmonofont{DejaVu Sans Mono}[Scale=0.80]
+\newfontfamily\lightsans{Fira Sans Light}
+\newfontfamily\boldsans{Fira Sans Bold}
+
+\usepackage{polyglossia}
+\setdefaultlanguage{french}
+
+%------------------------------------------------------------------ Paquets ---
+\usepackage[a4paper,top=2.4cm,bottom=2.4cm,left=2.3cm,right=2.3cm,headheight=15pt]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,decorations.pathreplacing,shadows.blur}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{booktabs,tabularx,colortbl,array}
+\usepackage{caption,subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{forest}
+\useforestlibrary{edges}
+\usepackage{etoolbox}
+\usepackage[locale=FR]{siunitx}
+\usepackage{hyperref}
+
+\AtBeginEnvironment{tikzpicture}{\XeTeXinterchartokenstate=0\relax}
+\AtBeginEnvironment{forest}{\XeTeXinterchartokenstate=0\relax}
+
+%------------------------------------------------------------------ Couleurs ---
+\definecolor{navy}{HTML}{14284B}
+\definecolor{blue}{HTML}{2F5D8F}
+\definecolor{bluemid}{HTML}{3B6EA5}
+\definecolor{bluelight}{HTML}{B9CDE5}
+\definecolor{ice}{HTML}{EEF3F9}
+\definecolor{amber}{HTML}{E0A526}
+\definecolor{amberlight}{HTML}{FDF4E1}
+\definecolor{coral}{HTML}{D1543F}
+\definecolor{corallight}{HTML}{FBEAE7}
+\definecolor{green}{HTML}{2E7D4F}
+\definecolor{greenlight}{HTML}{E9F5EE}
+\definecolor{slate}{HTML}{33404D}
+\definecolor{codebg}{HTML}{F7F9FB}
+\definecolor{plum}{HTML}{6C4E8F}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=bluemid,citecolor=blue,
+  pdftitle={Détection de piétons par HOG},pdfauthor={Ibtissam EDDADSI}}
+\pgfkeys{/pgf/number format/.cd,use comma,1000 sep={\,},assume math mode=true}
+
+%------------------------------------------------------------------ Titres -----
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}
+  {\tikz[baseline=(n.base)]\node[fill=blue,text=white,rounded corners=3pt,
+     inner sep=4pt,minimum width=1.9em](n){\thesection};}
+  {0.6em}{}[{\color{bluelight}\titlerule[1.2pt]}]
+\titleformat{\subsection}{\sffamily\large\bfseries\color{blue}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{bluemid}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus .5ex}{1.4ex}
+\titlespacing*{\subsection}{0pt}{2ex plus .5ex}{1ex}
+
+%------------------------------------------------------------------ En-têtes ---
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\headrule}{{\color{bluelight}\hrule height 0.6pt width\headwidth\vskip-0.6pt}}
+\fancyhead[L]{\sffamily\small\color{blue}Détection de piétons par HOG}
+\fancyhead[R]{\sffamily\small\color{slate}Ibtissam EDDADSI}
+\fancyfoot[L]{\sffamily\footnotesize\color{slate!70}ENSEM · ISN 3A — Traitement d'images}
+\fancyfoot[R]{\sffamily\small\tikz\node[fill=blue,text=white,rounded corners=2pt,inner sep=3pt]{\thepage};}
+
+\captionsetup{font={small,sf},labelfont={bf,color=blue},labelsep=period,margin=0.5cm}
+\captionsetup[sub]{font={footnotesize,sf},labelfont={bf,color=bluemid}}
+\setlist[itemize]{label={\color{blue}\small$\blacktriangleright$},leftmargin=1.4em,itemsep=2pt}
+\setlist[enumerate]{label={\color{blue}\sffamily\bfseries\arabic*.},leftmargin=1.6em,itemsep=2pt}
+
+%------------------------------------------------------------------ Encadrés ----
+\newtcolorbox{objectif}[1][Objectif]{enhanced,breakable,colback=amberlight,colframe=amber,
+  boxrule=0pt,leftrule=4pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries,coltitle=amber!60!black,title={#1},attach title to upper,after title={\quad}}
+\newtcolorbox{retenir}[1][À retenir]{enhanced,breakable,colback=ice,colframe=blue,
+  boxrule=0pt,leftrule=4pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries,coltitle=blue,title={#1},attach title to upper,after title={\quad}}
+\newtcolorbox{analyse}[1][Analyse]{enhanced,colback=greenlight,colframe=green,
+  boxrule=0pt,leftrule=4pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries,coltitle=green,title={#1},attach title to upper,after title={\quad}}
+
+%------------------------------------------------------------------ Code -------
+\lstdefinestyle{mat}{
+  language=Matlab,
+  basicstyle=\ttfamily\footnotesize\color{slate},
+  keywordstyle=\color{blue}\bfseries,
+  commentstyle=\color{green!80!black}\itshape,
+  stringstyle=\color{coral},
+  numberstyle=\tiny\color{slate!50}\sffamily,
+  numbers=left,numbersep=8pt,showstringspaces=false,
+  columns=fullflexible,keepspaces=true,breaklines=true,
+  morekeywords={accumarray,conv2,atan2,repmat,floor,mod,norm,zeros,numel,error,size},
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1 {—}{{---}}1
+}
+\newtcblisting{matcode}[1]{enhanced,listing only,breakable,
+  colback=codebg,colframe=blue!70,boxrule=0.6pt,arc=3pt,
+  left=14pt,right=4pt,top=2pt,bottom=2pt,
+  title={\sffamily\small\bfseries #1},coltitle=white,colbacktitle=blue,
+  listing options={style=mat}}
+
+%------------------------------------------------------------------ Macros -----
+\newcommand{\hd}[1]{\leavevmode\color{white}\bfseries #1}
+\newcommand{\acc}[1]{\textbf{\color{blue}#1}}
+\newcommand{\kw}[1]{\texttt{\color{bluemid}#1}}
+
+% Silhouette stylisée de piéton : \pieton{position}{échelle}{couleur}
+\newcommand{\pieton}[3]{%
+  \begin{scope}[shift={#1},scale=#2]
+    \fill[#3] (0,3.55) circle (0.32);
+    \fill[#3,rounded corners=3pt] (-0.42,1.75) rectangle (0.42,3.12);
+    \fill[#3,rounded corners=2pt] (-0.62,1.95) -- (-0.45,3.05) -- (-0.30,3.0) -- (-0.43,1.95) -- cycle;
+    \fill[#3,rounded corners=2pt] (0.62,1.95) -- (0.45,3.05) -- (0.30,3.0) -- (0.43,1.95) -- cycle;
+    \fill[#3,rounded corners=2pt] (-0.40,1.80) -- (-0.05,1.80) -- (-0.18,0) -- (-0.48,0) -- cycle;
+    \fill[#3,rounded corners=2pt] (0.40,1.80) -- (0.05,1.80) -- (0.30,0) -- (0.58,0) -- cycle;
+  \end{scope}}
+
+\tolerance=2000
+\emergencystretch=3em
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\renewcommand{\arraystretch}{1.25}
+
+%==============================================================================
+\begin{document}
+%==============================================================================
+
+%------------------------------------------------------------------ Couverture -
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \shade[top color=navy,bottom color=blue]
+     (current page.north west) rectangle ([yshift=-16.2cm]current page.north east);
+  % grille de cellules HOG
+  \begin{scope}[shift={([xshift=-7.6cm,yshift=-2.2cm]current page.north east)}]
+    \foreach \i in {0,...,7}{\foreach \j in {0,...,13}{%
+      \draw[white,opacity=.10] (\i*0.72,-\j*0.72) rectangle ++(0.72,-0.72);
+      \pgfmathsetmacro{\a}{90+35*sin(\i*47+\j*71)}
+      \pgfmathsetmacro{\o}{0.12+0.18*abs(cos(\i*31+\j*53))}
+      \draw[amber,line width=1pt,opacity=\o] (\i*0.72+0.36,-\j*0.72-0.36) ++(\a:0.27) -- ++(\a+180:0.54);}}
+  \end{scope}
+  \pieton{([xshift=-3.5cm,yshift=-12.6cm]current page.north east)}{1.9}{white,opacity=.16}
+  \draw[amber,line width=1.6pt,rounded corners=2pt] ([xshift=-5.05cm,yshift=-12.85cm]current page.north east) rectangle ++(3.1,7.6);
+  \node[fill=amber,text=navy,font=\sffamily\scriptsize\bfseries,inner sep=3pt,anchor=south west]
+     at ([xshift=-5.05cm,yshift=-5.25cm]current page.north east) {piéton · 0,98};
+  \fill[amber] ([yshift=-16.2cm]current page.north west) rectangle ([yshift=-16.45cm]current page.north east);
+
+  \node[anchor=north west,text width=11.5cm,text=white,align=left]
+    at ([xshift=2.2cm,yshift=-4.4cm]current page.north west) {%
+      {\sffamily\small\color{bluelight}\addfontfeature{LetterSpace=12}TRAITEMENT D'IMAGES · TRAVAUX PRATIQUES}\\[14pt]
+      {\boldsans\fontsize{36}{40}\selectfont Détection\\[2pt] de\hspace{0.3em}piétons}\\[14pt]
+      {\lightsans\LARGE par histogrammes de\\[2pt] gradients orientés (HOG)}\\[16pt]
+      {\color{amber}\rule{3.2cm}{2.5pt}}\\[12pt]
+      {\sffamily\large Compte rendu de TP}};
+
+  \begin{scope}[shift={([xshift=2.2cm,yshift=-18.3cm]current page.north west)}]
+    \foreach \x/\vbig/\vlab/\col in {0/{1\,152}/{descripteurs HOG par image}/blue,
+                                     5.6/{98,1\,\%}/{bonne classification (SVM)}/green,
+                                     11.2/{0,991}/{aire sous la courbe ROC}/amber}{%
+      \node[anchor=north west,draw=\col,line width=1pt,rounded corners=4pt,
+            minimum width=5cm,minimum height=2.1cm,fill=white] at (\x,0) {};
+      \fill[\col] (\x,0) ++(0,-0.08) rectangle ++(0.14,-1.94);
+      \node[anchor=north west,text=\col] at (\x+0.4,-0.25) {\boldsans\fontsize{24}{26}\selectfont\vbig};
+      \node[anchor=north west,text=slate] at (\x+0.4,-1.3) {\sffamily\small\vlab};}
+  \end{scope}
+
+  \node[anchor=north west,text width=15cm,align=left] at ([xshift=2.2cm,yshift=-21.6cm]current page.north west) {%
+     {\sffamily\small\color{blue}\addfontfeature{LetterSpace=8}RÉALISÉ PAR}\\[6pt]
+     {\boldsans\huge\color{navy}Ibtissam EDDADSI}\\[14pt]
+     {\sffamily\normalsize\color{slate}École Nationale Supérieure d'Électricité et de Mécanique — ENSEM, Nancy}\\[3pt]
+     {\sffamily\normalsize\color{slate}Ingénierie des Systèmes Numériques · parcours Systèmes Autonomes}\\[3pt]
+     {\sffamily\normalsize\color{slate}3\textsuperscript{e} année (FISE) · Année universitaire 2026–2027}};
+  \node[anchor=south east,text=slate!70] at ([xshift=-2cm,yshift=1.6cm]current page.south east)
+     {\sffamily\small Outil : MATLAB};
+  \fill[blue] (current page.south west) rectangle ([yshift=0.5cm]current page.south east);
+\end{tikzpicture}
+\end{titlepage}
+
+%------------------------------------------------------------------ Résumé -----
+\setcounter{page}{2}
+\section*{\color{navy}Résumé}
+\addcontentsline{toc}{section}{Résumé}
+
+Ce TP met en œuvre, en MATLAB, la chaîne de description d'images proposée par
+\textbf{Dalal et Triggs (2005)} pour la détection de piétons : calcul des
+\textbf{gradients}, construction des \textbf{histogrammes de gradients orientés (HOG)}, puis
+évaluation de ces descripteurs pour distinguer des images de \textbf{piétons} et des images de
+\textbf{fond}. La fonction \kw{hogfeatures} a été entièrement programmée, sans recourir à la
+fonction toute faite de MATLAB, puis appliquée à une base de 1\,600 imagettes
+(800 piétons, 800 fonds) de 64×128 pixels.
+
+\begin{center}
+\begin{tikzpicture}
+  \foreach \x/\v/\l/\c in {0/{1\,600}/imagettes 64×128/blue,
+                           4.15/{1\,152}/composantes HOG/bluemid,
+                           8.3/{98,1\,\%}/SVM noyau gaussien/green,
+                           12.45/{87,7\,\%}/avec 30 composantes/amber}{%
+    \node[fill=\c!10,draw=\c,rounded corners=4pt,minimum width=3.85cm,minimum height=1.9cm,line width=.8pt] at (\x,0) {};
+    \node[text=\c!80!black] at (\x,0.22) {\boldsans\fontsize{20}{22}\selectfont\v};
+    \node[text=slate] at (\x,-0.5) {\sffamily\footnotesize\l};}
+\end{tikzpicture}
+\end{center}
+
+Une analyse en composantes principales montre que les deux classes se recouvrent
+largement dans les trois premières directions (14,1\,\% de la variance seulement). En revanche,
+dans l'espace complet des 1\,152 descripteurs, un \textbf{SVM linéaire} classe correctement
+\acc{94,2\,\%} des images de test et un \textbf{SVM à noyau gaussien} \acc{98,1\,\%}. Une sélection
+par score de Fisher montre enfin que \textbf{30 composantes bien choisies} (2,6\,\% du vecteur),
+toutes situées sur la silhouette, suffisent encore à atteindre \acc{87,7\,\%}.
+
+\vspace{4pt}
+\begin{tcolorbox}[enhanced,colback=white,colframe=bluelight,boxrule=.8pt,arc=3pt,left=10pt,right=10pt,top=8pt,bottom=8pt]
+\sffamily\small
+\textbf{\color{blue}Mots-clés :} gradient · HOG · détection de piétons · ACP · SVM · analyse discriminante ·
+score de Fisher · courbe DET\\[3pt]
+\textbf{\color{blue}Outils :} MATLAB (Image Processing, Computer Vision et Statistics and Machine Learning Toolboxes)
+\end{tcolorbox}
+
+\vspace{6pt}
+{\hypersetup{linkcolor=slate}
+\renewcommand{\contentsname}{\color{navy}Sommaire}
+\setcounter{tocdepth}{1}
+\tableofcontents}
+
+\newpage
+%==============================================================================
+\section{Introduction et objectifs}
+%==============================================================================
+
+Détecter un piéton dans une image est un problème central pour les véhicules autonomes et la
+vidéosurveillance. La difficulté vient de la grande variabilité des piétons (vêtements, posture,
+éclairage, arrière-plan). L'idée de Dalal et Triggs est de ne pas travailler sur les pixels, mais
+sur la \textbf{répartition locale des orientations des contours} : la silhouette d'un piéton crée
+des contours verticaux (jambes, buste) et obliques (épaules) très caractéristiques, quelle que soit
+la couleur des vêtements.
+
+\begin{objectif}
+Programmer le calcul des gradients et des descripteurs HOG, les visualiser, puis évaluer leur
+capacité à séparer des images de piétons et de fond, par une ACP puis par plusieurs classifieurs
+(SVM linéaire, SVM à noyau gaussien, analyse discriminante linéaire).
+\end{objectif}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  step/.style={draw=#1,fill=#1!10,line width=.9pt,rounded corners=5pt,
+     minimum width=2.3cm,minimum height=1.35cm,align=center,font=\sffamily\footnotesize,text=slate},
+  num/.style={circle,fill=#1,text=white,font=\sffamily\bfseries\scriptsize,inner sep=1.5pt,minimum size=13pt},
+  arr/.style={-{Stealth[length=7pt]},line width=1.1pt,color=slate!50}]
+  \node[step=navy] (a) {Imagette\\64×128};
+  \node[step=blue,right=0.45cm of a] (b) {Gradients\\$I_x,\ I_y$};
+  \node[step=bluemid,right=0.45cm of b] (c) {Norme et\\orientation};
+  \node[step=amber,right=0.45cm of c] (d) {Histogrammes\\par cellule 8×8};
+  \node[step=plum,right=0.45cm of d] (e) {Vecteur\\1\,152 valeurs};
+  \node[step=green,right=0.45cm of e] (f) {Classifieur\\piéton / fond};
+  \foreach \n/\c/\k in {b/blue/1,c/bluemid/1,d/amber/2,e/plum/2,f/green/3}
+     \node[num=\c] at (\n.north west) {\k};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e,e/f} \draw[arr] (\u)--(\v);
+\end{tikzpicture}
+\caption{Chaîne de traitement étudiée ; les pastilles indiquent la partie du TP correspondante.}
+\label{fig:chaine}
+\end{figure}
+
+Le code est organisé en trois scripts, un par partie, et en deux fonctions :
+
+\begin{table}[H]
+\centering\sffamily\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\color{bluemid}}l X}
+\rowcolor{navy}\hd{\sffamily Fichier} & \hd{Rôle} \\
+tp\_partie1\_gradients.m & gradients, norme, orientation, effet de la réplication des bords \\
+\rowcolor{ice}tp\_partie2\_hog.m & calcul et visualisation des HOG, histogramme d'une cellule \\
+tp\_partie3\_classification.m & extraction des HOG de la base, ACP, classifieurs, courbe DET, score de Fisher \\
+\rowcolor{ice}hogfeatures.m & \textbf{fonction programmée} : calcul du vecteur HOG d'une image \\
+visuHOG.m & dessin des histogrammes sous forme de segments orientés \\
+\end{tabularx}
+\caption{Organisation du code MATLAB.}
+\end{table}
+
+%==============================================================================
+\section{Partie 1 — Calcul des gradients}
+%==============================================================================
+
+\subsection{Principe}
+
+Le gradient est estimé par un filtre passe-haut à différences centrées $h = [\,1\ \ 0\ \ {-1}\,]$,
+appliqué horizontalement puis verticalement avec \kw{conv2} :
+\[
+  I_x = I * h, \qquad I_y = I * h^{\mathsf T}, \qquad
+  G = \sqrt{I_x^2 + I_y^2}, \qquad
+  \theta = \operatorname{atan2}(I_y, I_x) \bmod \pi .
+\]
+L'orientation est prise \textbf{modulo $\pi$} : un contour « clair vers sombre » et un contour
+« sombre vers clair » de même direction sont considérés comme identiques, seule la direction du
+contour compte. $\theta$ est donc à valeurs dans $[0, \pi[$.
+
+\subsection{Image de test \kw{carre1}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/p1_carre1_gradients.png}
+\caption{Image \kw{carre1}, dérivées $|I_x|$, $|I_y|$ et norme du gradient
+(contours épaissis pour l'affichage).}
+\label{fig:carre-grad}
+\end{figure}
+
+La dérivée horizontale $I_x$ ne réagit qu'aux \textbf{bords verticaux} du carré, la dérivée
+verticale $I_y$ qu'à ses \textbf{bords horizontaux}, et le segment oblique apparaît dans les deux.
+La norme $G$ réunit l'ensemble des contours : c'est le résultat attendu pour un filtre dérivateur.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/p1_carre1_orientations.png}
+\caption{Orientation du gradient sur toute l'image (gauche) et, modulo $\pi$, uniquement là où
+la norme dépasse 20\,\% de son maximum (droite).}
+\label{fig:carre-or}
+\end{figure}
+
+Sur toute l'image, l'orientation n'a pas de sens dans les zones uniformes ($I_x = I_y = 0$ donne
+$\theta = 0$). En ne gardant que les gradients forts, on lit clairement les orientations :
+\textbf{$0$ (rouge)} pour les bords verticaux, \textbf{$\pi/2$ (cyan)} pour les bords horizontaux et
+une valeur intermédiaire constante (vert) le long du segment oblique. Un \textbf{cadre parasite}
+apparaît aussi sur le bord de l'image : il est dû au remplissage par des zéros de \kw{conv2}, ce
+qui motive la suite.
+
+\subsection{Effet des bords et réplication}
+
+Avec l'option \kw{'same'}, \kw{conv2} complète l'image par des zéros. Entre un pixel de bord
+(gris moyen) et ce zéro artificiel, le filtre détecte un contour qui n'existe pas. La solution
+consiste à \textbf{répliquer les pixels de bord} avant le filtrage, sur une largeur égale à la
+demi-taille du filtre ($p = 1$ pour $h$ de longueur 3), puis à retirer cette bordure.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.62cm,y=0.62cm,font=\sffamily\scriptsize]
+  % sans réplication
+  \node[font=\sffamily\small\bfseries,text=coral] at (2.5,5.6) {Remplissage par des zéros};
+  \foreach \i in {0,...,5}{\foreach \j in {0,...,4}{%
+     \pgfmathtruncatemacro{\bord}{(\i==0 || \i==5 || \j==0 || \j==4) ? 1 : 0}
+     \ifnum\bord=1 \fill[coral!12,draw=coral!40] (\i,\j) rectangle ++(1,1); \node[text=coral] at (\i+.5,\j+.5) {0};
+     \else \fill[bluelight!70,draw=white] (\i,\j) rectangle ++(1,1); \node[text=navy] at (\i+.5,\j+.5) {120};\fi}}
+  \draw[coral,line width=1.2pt] (1,1) rectangle (5,4);
+  \node[text=coral,align=center] at (3,-0.8) {saut 120 → 0 : faux contour};
+  % avec réplication
+  \begin{scope}[shift={(9,0)}]
+  \node[font=\sffamily\small\bfseries,text=green] at (2.5,5.6) {Réplication des bords};
+  \foreach \i in {0,...,5}{\foreach \j in {0,...,4}{%
+     \pgfmathtruncatemacro{\bord}{(\i==0 || \i==5 || \j==0 || \j==4) ? 1 : 0}
+     \ifnum\bord=1 \fill[green!12,draw=green!40] (\i,\j) rectangle ++(1,1); \node[text=green] at (\i+.5,\j+.5) {120};
+     \else \fill[bluelight!70,draw=white] (\i,\j) rectangle ++(1,1); \node[text=navy] at (\i+.5,\j+.5) {120};\fi}}
+  \draw[green,line width=1.2pt] (1,1) rectangle (5,4);
+  \node[text=green,align=center] at (3,-0.8) {pas de saut : gradient nul};
+  \end{scope}
+  \draw[-{Stealth},line width=1.2pt,slate!50] (6.6,2.5) -- (8.4,2.5);
+\end{tikzpicture}
+\caption{Principe de la réplication des bords (exemple d'une zone uniforme de niveau 120).}
+\label{fig:replication}
+\end{figure}
+
+\begin{matcode}{Réplication des bords adaptée à la taille du filtre}
+p  = floor(length(hx)/2);                                % 1 pour [1 0 -1]
+Ip = [repmat(I(:,1),1,p), I, repmat(I(:,end),1,p)];      % colonnes
+Ip = [repmat(Ip(1,:),p,1); Ip; repmat(Ip(end,:),p,1)];   % lignes
+Ix = conv2(Ip, hx, 'same');   Ix = Ix(p+1:end-p, p+1:end-p);
+\end{matcode}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/p1_person_gradients.png}
+\caption{Image \kw{person} : dérivées, norme sans puis avec réplication des bords, et différence
+entre les deux normes.}
+\label{fig:person-grad}
+\end{figure}
+
+\begin{table}[H]
+\centering\sffamily\small
+\begin{tabular}{l c}
+\rowcolor{navy}\hd{Comparaison des deux normes (image \texttt{person})} & \hd{Écart maximal} \\
+Pixels du bord de l'image & \num{147,0} niveaux de gris \\
+\rowcolor{ice}Pixels intérieurs & \textbf{0} \\
+\end{tabular}
+\caption{La réplication ne modifie que la première et la dernière ligne et colonne.}
+\label{tab:bords}
+\end{table}
+
+\begin{analyse}
+La différence entre les deux normes est \textbf{strictement nulle à l'intérieur} et ne concerne que
+le cadre d'un pixel où, sans réplication, apparaît un faux contour qui peut atteindre 147 niveaux
+de gris. Ce détail est important pour les HOG : les cellules du bord recevraient sinon des votes
+parasites, identiques pour toutes les images, qui brouilleraient la description.
+\end{analyse}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/p1_person_orientations.png}
+\caption{Orientation modulo $\pi$ sur l'image \kw{person} : partout (centre) et seulement pour les
+gradients supérieurs à 20\,\% du maximum (droite).}
+\label{fig:person-or}
+\end{figure}
+
+Sur l'image entière, l'orientation est très bruitée dans les zones peu texturées. En ne gardant que
+les gradients forts (22,9\,\% des pixels), la \textbf{silhouette de l'enfant} ressort nettement, avec
+une dominante de contours verticaux sur les jambes et le buste : c'est exactement l'information que
+les HOG vont résumer.
+
+%==============================================================================
+\section{Partie 2 — Histogrammes de gradients orientés}
+%==============================================================================
+
+\subsection{Construction du descripteur}
+
+L'image est découpée en \textbf{cellules de $B\times B = 8\times8$ pixels}, sans recouvrement.
+Dans chaque cellule, on construit un histogramme des orientations à \textbf{9 classes de 20°}
+sur $[0°, 180°[$ ; chaque pixel vote pour la classe de son orientation avec un poids égal à la
+\textbf{norme de son gradient}. Chaque histogramme est ensuite \textbf{normalisé} par sa norme
+euclidienne, pour rendre le descripteur robuste aux variations de contraste.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+  % image et grille
+  \node[font=\sffamily\small\bfseries,text=navy] at (1.2,4.65) {Image 64×128};
+  \fill[ice,draw=blue,line width=.8pt] (0,0) rectangle (2.4,4.2);
+  \foreach \x in {0.3,0.6,...,2.1} \draw[bluelight] (\x,0) -- (\x,4.2);
+  \foreach \y in {0.3,0.6,...,3.9} \draw[bluelight] (0,\y) -- (2.4,\y);
+  \pieton{(1.2,0.25)}{0.95}{blue!35}
+  \fill[amber,opacity=.6] (0.9,2.4) rectangle (1.2,2.7);
+  \node[text=slate] at (1.2,-0.35) {16 × 8 cellules};
+  % cellule agrandie
+  \draw[amber,dashed] (1.2,2.7) -- (3.6,4.1); \draw[amber,dashed] (1.2,2.4) -- (3.6,1.1);
+  \node[font=\sffamily\small\bfseries,text=amber!70!black] at (5.1,4.65) {Cellule 8×8};
+  \foreach \i in {0,...,7}{\foreach \j in {0,...,7}{%
+     \fill[amberlight,draw=amber!40] (3.6+\i*0.375,1.1+\j*0.375) rectangle ++(0.375,0.375);
+     \pgfmathsetmacro{\a}{80+25*sin(\i*61+\j*37)+(\i>3?15:-10)}
+     \draw[-{Stealth[length=2pt]},navy,line width=.5pt] (3.6+\i*0.375+0.1875,1.1+\j*0.375+0.1875) ++(\a+180:0.13) -- ++(\a:0.26);}}
+  \node[text=slate,align=center] at (5.1,0.55) {un gradient par pixel\\(norme, orientation)};
+  % histogramme
+  \draw[-{Stealth},line width=1.1pt,slate!50] (6.8,2.6) -- (7.7,2.6) node[midway,above,text=slate]{vote};
+  \node[font=\sffamily\small\bfseries,text=bluemid] at (9.9,4.65) {Histogramme 9 bins};
+  \foreach \k/\v in {0/0.9,1/0.35,2/0.2,3/0.3,4/1.6,5/0.4,6/0.25,7/0.5,8/1.3}
+     \fill[bluemid] (8.0+\k*0.46,1.1) rectangle ++(0.36,\v*1.6);
+  \draw[slate!60] (7.9,1.1) -- (12.2,1.1);
+  \foreach \k/\l in {0/10,2/50,4/90,6/130,8/170} \node[text=slate!80] at (8.18+\k*0.46,0.85) {\l°};
+  \node[text=slate] at (10.05,0.45) {poids = norme du gradient};
+  % normalisation
+  \draw[-{Stealth},line width=1.1pt,slate!50] (12.4,2.6) -- (13.3,2.6);
+  \node[draw=plum,fill=plum!10,rounded corners=4pt,align=center,text=slate,font=\sffamily\scriptsize,inner sep=5pt]
+     at (14.6,2.6) {$\mathbf h \leftarrow \dfrac{\mathbf h}{\|\mathbf h\|_2}$\\[4pt]normalisation};
+\end{tikzpicture}
+\caption{Construction du descripteur HOG : une cellule de 8×8 pixels donne un histogramme de
+9 orientations pondéré par la norme du gradient, puis normalisé.}
+\label{fig:principe-hog}
+\end{figure}
+
+Les histogrammes des cellules, parcourues ligne par ligne, sont concaténés. La taille du vecteur
+obtenu vaut donc :
+\[
+  M = n_{\text{bins}} \times \frac{H}{B} \times \frac{W}{B}
+  \qquad\Longrightarrow\qquad
+  M = 9 \times \frac{128}{8} \times \frac{64}{8} = \mathbf{1\,152} \ \text{pour une imagette 64×128.}
+\]
+
+\begin{matcode}{Cœur de la fonction hogfeatures.m : histogramme pondéré et normalisé d'une cellule}
+Or  = mod(atan2(Iy, Ix), pi);                  % orientation dans [0, pi[
+idx = floor(Or / (pi/nbins)) + 1;              % numéro de bin (1..9)
+...
+Gc = G(rows, cols);   Ic = idx(rows, cols);    % normes et bins de la cellule
+hc = accumarray(Ic(:), Gc(:), [nbins 1])';     % vote pondéré par la norme
+n  = norm(hc);
+if n > 0, hc = hc / n; end                     % normalisation L2
+\end{matcode}
+
+\begin{table}[H]
+\centering\sffamily\small
+\begin{tabular}{l c c c c}
+\rowcolor{navy}\hd{Image} & \hd{Taille utilisée} & \hd{Cellules} & \hd{Valeurs HOG} & \hd{Attendu} \\
+\texttt{person.png} & 128 × 64 & 16 × 8 & 1\,152 & 1\,152 \\
+\rowcolor{ice}\texttt{gantrycrane.png} & 264 × 400 & 33 × 50 & 14\,850 & 14\,850 \\
+\end{tabular}
+\caption{Vérification de la taille du descripteur (les images sont recadrées à un multiple de $B$).}
+\label{tab:taille}
+\end{table}
+
+\subsection{Visualisation}
+
+Pour visualiser un HOG, la fonction \kw{visuHOG} dessine dans chaque cellule un segment par bin,
+de longueur proportionnelle à la valeur du bin. Le segment est tracé \textbf{perpendiculairement au
+gradient}, c'est-à-dire dans la direction du contour, ce qui rend la lecture plus naturelle.
+Le script affiche aussi, à côté, la visualisation de \kw{extractHOGFeatures} de MATLAB réglée sur
+les mêmes paramètres (cellules 8×8, blocs d'une cellule, 9 bins) pour contrôler le résultat.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.38\textwidth}\centering
+\includegraphics[width=\textwidth]{figures/p2_hog_person.png}
+\caption{\kw{person.png}}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.6\textwidth}\centering
+\includegraphics[width=\textwidth]{figures/p2_hog_gantrycrane.png}
+\caption{\kw{gantrycrane.png} (zone agrandie)}
+\end{subfigure}
+\caption{Visualisation des HOG calculés par \kw{hogfeatures} : chaque segment indique une direction
+de contour et sa longueur le poids de cette direction dans la cellule.}
+\label{fig:visu-hog}
+\end{figure}
+
+Sur la grue, les poutres verticales, horizontales et obliques sont parfaitement retrouvées : dans
+les cellules traversées par un contour net, un seul segment domine. Dans les zones uniformes, les
+segments forment des étoiles régulières : le gradient y est faible et de direction aléatoire, mais
+la normalisation donne malgré tout une norme unitaire à l'histogramme. Sur le piéton, la
+silhouette apparaît nettement grâce aux segments verticaux le long des jambes et du buste.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/p2_histo_cellule.png}
+\caption{Histogramme de la cellule centrale (ligne 8, colonne 4) de \kw{person.png}.}
+\label{fig:histo}
+\end{figure}
+
+\begin{analyse}
+L'histogramme de la cellule centrale est dominé par les bins \textbf{10°} (0,76) et \textbf{170°}
+(0,55), c'est-à-dire des gradients presque horizontaux, donc des \textbf{contours presque
+verticaux} : la cellule se trouve sur le bord du buste de l'enfant. La somme des carrés des 9
+valeurs vaut 1, conformément à la normalisation L2.
+\end{analyse}
+
+%==============================================================================
+\section{Partie 3 — Évaluation des descripteurs}
+%==============================================================================
+
+\subsection{Base d'images}
+
+La base contient \textbf{800 imagettes positives} (piétons centrés) et \textbf{800 négatives}
+(fonds urbains ou naturels sans piéton), toutes de 64 × 128 pixels. Chaque image est convertie en
+niveaux de gris, puis décrite par son vecteur HOG de 1\,152 valeurs. On obtient ainsi une matrice
+de données de taille $1\,600 \times 1\,152$, mise en cache dans \kw{hog\_data.mat}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/p3_exemples.png}
+\caption{Exemples d'imagettes positives (en haut) et négatives (en bas).}
+\label{fig:exemples}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/p3_hog_moyen.png}
+\caption{HOG moyen des piétons, HOG moyen du fond et partie positive de leur différence.}
+\label{fig:hog-moyen}
+\end{figure}
+
+Le \textbf{HOG moyen des piétons} fait apparaître une silhouette : contours verticaux de part et
+d'autre du corps, contour arrondi des épaules et de la tête, et contours horizontaux en bas
+(ligne du sol). Le \textbf{HOG moyen du fond}, lui, est uniforme. La différence des deux
+moyennes montre où se trouve l'information discriminante : sur le \textbf{contour de la
+silhouette}.
+
+\subsection{Analyse en composantes principales}
+
+L'ACP est calculée par décomposition en valeurs singulières des données centrées.
+La projection sur les trois premiers axes permet de visualiser le nuage des 1\,600 images.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.4\textwidth}\centering
+\includegraphics[width=\textwidth]{figures/p3_acp3d.png}
+\caption{Projection sur les 3 premières CP}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.58\textwidth}\centering
+\includegraphics[width=\textwidth]{figures/p3_variance_acp.png}
+\caption{Plan CP1–CP2 et variance expliquée}
+\end{subfigure}
+\caption{Analyse en composantes principales des descripteurs HOG.}
+\label{fig:acp}
+\end{figure}
+
+\begin{table}[H]
+\centering\sffamily\small
+\begin{tabular}{c c c c c}
+\rowcolor{navy}\hd{CP 1} & \hd{CP 2} & \hd{CP 3} & \hd{Cumul 3 CP} & \hd{CP pour 90\,\%} \\
+6,77\,\% & 3,83\,\% & 3,52\,\% & \textbf{14,1\,\%} & 501 \\
+\end{tabular}
+\caption{Part de variance expliquée.}
+\label{tab:acp}
+\end{table}
+
+\begin{analyse}
+Les trois premières composantes n'expliquent que \textbf{14,1\,\%} de la variance, et il faut
+501 composantes pour en expliquer 90\,\% : l'information est très répartie entre les 1\,152
+dimensions. Dans l'espace 3D, les piétons forment un groupe plus compact, décalé selon la CP 1,
+mais les deux nuages \textbf{se recouvrent largement}. Les trois premières composantes ne suffisent
+donc pas à séparer les classes : la classification doit se faire dans l'espace complet.
+\end{analyse}
+
+\subsection{Classification}
+
+Les données sont séparées en \textbf{70\,\% pour l'apprentissage} (1\,120 images) et
+\textbf{30\,\% pour le test} (480 images, 240 de chaque classe), avec un tirage stratifié.
+Trois classifieurs sont entraînés sur les 1\,152 descripteurs, les variables étant standardisées
+pour les SVM.
+
+\begin{table}[H]
+\centering\sffamily\small
+\setlength{\tabcolsep}{8pt}
+\begin{tabular}{l c c c c c}
+\rowcolor{navy}\hd{Classifieur (1\,152 HOG)} & \hd{VP} & \hd{FN} & \hd{FP} & \hd{VN} & \hd{Bonne classif.} \\
+SVM linéaire & 222 & 18 & 10 & 230 & 94,2\,\% \\
+\rowcolor{greenlight}\textbf{SVM noyau gaussien} & \textbf{235} & \textbf{5} & \textbf{4} & \textbf{236} & \textbf{98,1\,\%} \\
+Analyse discriminante linéaire & 149 & 91 & 84 & 156 & 63,5\,\% \\
+\end{tabular}
+\caption{Résultats sur les 480 images de test (VP : piétons détectés, FN : piétons manqués,
+FP : fonds pris pour des piétons, VN : fonds correctement rejetés).}
+\label{tab:clf}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\small]
+  \newcommand{\confmat}[6]{% x, titre, VP, FN, FP, VN
+    \begin{scope}[shift={(#1,0)}]
+      \node[font=\sffamily\small\bfseries,text=navy] at (1.6,3.05) {#2};
+      \fill[green!70] (0,1.2) rectangle (1.6,2.4);  \node[text=white,font=\sffamily\bfseries] at (0.8,1.8) {#3};
+      \fill[coral!35] (1.6,1.2) rectangle (3.2,2.4); \node[text=coral!80!black,font=\sffamily\bfseries] at (2.4,1.8) {#4};
+      \fill[coral!35] (0,0) rectangle (1.6,1.2);     \node[text=coral!80!black,font=\sffamily\bfseries] at (0.8,0.6) {#5};
+      \fill[green!70] (1.6,0) rectangle (3.2,1.2);   \node[text=white,font=\sffamily\bfseries] at (2.4,0.6) {#6};
+      \draw[white,line width=1.5pt] (1.6,0) -- (1.6,2.4) (0,1.2) -- (3.2,1.2);
+      \node[text=slate,font=\sffamily\scriptsize] at (0.8,2.6) {piéton};
+      \node[text=slate,font=\sffamily\scriptsize] at (2.4,2.6) {fond};
+      \node[text=slate,font=\sffamily\scriptsize,rotate=90] at (-0.25,1.8) {piéton};
+      \node[text=slate,font=\sffamily\scriptsize,rotate=90] at (-0.25,0.6) {fond};
+    \end{scope}}
+  \confmat{0}{SVM linéaire}{222}{18}{10}{230}
+  \confmat{4.6}{SVM noyau gaussien}{235}{5}{4}{236}
+  \confmat{9.2}{Analyse discriminante}{149}{91}{84}{156}
+  \node[text=slate!80,font=\sffamily\scriptsize] at (6.2,-0.45) {lignes : classe réelle · colonnes : classe prédite};
+\end{tikzpicture}
+\caption{Matrices de confusion des trois classifieurs sur le jeu de test.}
+\label{fig:confusion}
+\end{figure}
+
+\begin{analyse}
+Malgré le recouvrement observé en 3D, le \textbf{SVM linéaire} classe correctement 94,2\,\% des
+images : dans l'espace complet, les deux classes sont presque linéairement séparables, ce qui
+confirme la conclusion de Dalal et Triggs. Le \textbf{SVM à noyau gaussien}, qui peut tracer une
+frontière non linéaire, fait encore mieux avec \textbf{98,1\,\%} et seulement 9 erreurs sur 480.
+L'\textbf{analyse discriminante linéaire} échoue en revanche (63,5\,\%) : elle doit estimer une
+matrice de covariance de taille $1\,152 \times 1\,152$ avec seulement 1\,120 images
+d'apprentissage. Cette matrice est singulière, on utilise sa pseudo-inverse, et le modèle
+\textbf{surapprend} fortement : il ne généralise pas aux images de test.
+\end{analyse}
+
+\subsubsection*{Courbe DET}
+
+La courbe DET (\emph{Detection Error Tradeoff}) trace le taux de piétons manqués en fonction du
+taux de fausses alarmes, en faisant varier le seuil de décision du SVM linéaire. C'est la courbe
+utilisée par Dalal et Triggs pour comparer les détecteurs : plus elle est basse, meilleur est le
+détecteur.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/p3_courbe_DET.png}
+\caption{Courbe DET du SVM linéaire, en échelles logarithmiques.}
+\label{fig:det}
+\end{figure}
+
+L'aire sous la courbe ROC vaut \textbf{0,991}. Le choix du seuil reste un compromis : pour un
+véhicule autonome, on préférera un seuil qui réduit fortement les piétons manqués, quitte à
+accepter davantage de fausses alarmes, car manquer un piéton est bien plus grave.
+
+\subsection{Sélection de 30 caractéristiques par score de Fisher}
+
+Pour savoir quelles composantes du HOG portent l'information, chaque composante $j$ reçoit un
+\textbf{score de Fisher}, calculé uniquement sur les données d'apprentissage :
+\[
+  F(j) = \frac{\bigl(\mu_{+}(j) - \mu_{-}(j)\bigr)^2}{\sigma_{+}^2(j) + \sigma_{-}^2(j)} .
+\]
+Il est grand lorsque les moyennes des deux classes sont éloignées et leurs dispersions faibles.
+On garde les \textbf{30 composantes} de plus haut score, puis on entraîne un SVM linéaire sur ces
+seules composantes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/p3_fisher.png}
+\caption{Scores de Fisher triés (gauche), cellules contenant les 30 composantes retenues,
+superposées à \kw{person.png} (centre), et orientations correspondantes (droite).}
+\label{fig:fisher}
+\end{figure}
+
+\begin{table}[H]
+\centering\sffamily\small
+\begin{tabular}{c c c c c}
+\rowcolor{navy}\hd{Rang} & \hd{Composante} & \hd{Cellule (ligne, col.)} & \hd{Orientation du gradient} & \hd{Score} \\
+1 & 308 & (5, 3) & 30° & 0,590 \\
+\rowcolor{ice}2 & 414 & (6, 6) & 170° & 0,493 \\
+3 & 761 & (11, 5) & 90° & 0,466 \\
+\rowcolor{ice}4 & 824 & (12, 4) & 90° & 0,445 \\
+5 & 341 & (5, 6) & 150° & 0,444 \\
+\rowcolor{ice}6 & 173 & (3, 4) & 30° & 0,436 \\
+7 & 833 & (12, 5) & 90° & 0,426 \\
+\rowcolor{ice}8 & 752 & (11, 4) & 90° & 0,424 \\
+9 & 486 & (7, 6) & 170° & 0,402 \\
+\rowcolor{ice}10 & 558 & (8, 6) & 170° & 0,362 \\
+\end{tabular}
+\caption{Les dix composantes les plus discriminantes.}
+\label{tab:fisher}
+\end{table}
+
+\begin{analyse}
+Les 30 composantes retenues se trouvent \textbf{toutes dans les colonnes centrales} (3 à 6) et
+dessinent la silhouette : tête (lignes 3–4), épaules et flancs du buste (lignes 5–9), puis taille
+et haut des jambes (lignes 10–13). Les orientations retenues sont surtout \textbf{170°} (11 composantes : contours presque
+verticaux des flancs) et \textbf{90°} (10 composantes : contours horizontaux, au niveau de la taille
+et des épaules), complétées par quelques orientations obliques (30°, 110°, 150°) sur les épaules
+et la tête. Avec seulement 2,6\,\% du vecteur, le SVM linéaire atteint
+encore \acc{87,7\,\%} de bonne classification (27 faux positifs, 32 faux négatifs).
+\end{analyse}
+
+%==============================================================================
+\section{Synthèse}
+%==============================================================================
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=9.4cm,height=6.2cm,ybar,bar width=11pt,ymin=0,ymax=48,
+  legend image code/.code={\fill[#1] (0cm,-0.08cm) rectangle (0.25cm,0.12cm);},
+  symbolic x coords={SVM lin.,SVM gauss.,ADL,SVM 30 Fisher},
+  xtick={SVM lin.,SVM gauss.,ADL,SVM 30 Fisher},
+  x tick label style={font=\sffamily\scriptsize,text=slate},
+  y tick label style={font=\sffamily\scriptsize,text=slate!70},
+  ylabel={\sffamily\scriptsize Taux d'erreur (\%)},
+  axis line style={slate!40},tick style={draw=none},
+  ymajorgrids,grid style={dashed,bluelight},
+  nodes near coords,nodes near coords style={font=\sffamily\tiny\bfseries,text=slate,/pgf/number format/.cd,fixed,precision=1},
+  legend style={font=\sffamily\scriptsize,draw=none,at={(0.5,-0.2)},anchor=north,legend columns=1},
+  enlarge x limits=0.18,
+  title={\sffamily\small\bfseries\color{navy}Faux positifs et faux négatifs}]
+  \addplot[fill=amber,draw=none] coordinates {(SVM lin.,4.17) (SVM gauss.,1.67) (ADL,35.0) (SVM 30 Fisher,11.25)};
+  \addplot[fill=coral,draw=none] coordinates {(SVM lin.,7.5) (SVM gauss.,2.08) (ADL,37.92) (SVM 30 Fisher,13.33)};
+  \legend{faux positifs (\% des fonds),faux négatifs (\% des piétons)}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[
+  width=6.6cm,height=6.2cm,xbar,bar width=12pt,xmin=50,xmax=104,
+  symbolic y coords={ADL,SVM 30 Fisher,SVM lin.,SVM gauss.},ytick=data,
+  y tick label style={font=\sffamily\scriptsize,text=slate},
+  x tick label style={font=\sffamily\scriptsize,text=slate!70},
+  xlabel={\sffamily\scriptsize Bonne classification (\%)},
+  axis line style={slate!40},tick style={draw=none},
+  xmajorgrids,grid style={dashed,bluelight},
+  nodes near coords,nodes near coords style={font=\sffamily\scriptsize\bfseries,text=slate,/pgf/number format/.cd,fixed,precision=1},
+  enlarge y limits=0.2,
+  title={\sffamily\small\bfseries\color{navy}Bonne classification}]
+  \addplot[fill=bluemid,draw=none] coordinates {(63.54,ADL) (87.71,SVM 30 Fisher) (94.17,SVM lin.) (98.12,SVM gauss.)};
+\end{axis}
+\end{tikzpicture}
+\caption{Comparaison des quatre classifieurs sur le jeu de test.}
+\label{fig:synthese}
+\end{figure}
+
+\begin{retenir}[Enseignements]
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Les HOG décrivent bien les piétons} : leur moyenne dessine une silhouette, et un
+        simple classifieur linéaire dépasse 94\,\% de bonne classification.
+  \item \textbf{La visualisation en 3D est trompeuse} : 14\,\% de la variance seulement ; la
+        séparation se fait dans l'espace complet.
+  \item \textbf{Le classifieur doit être adapté à la dimension} : le SVM, qui ne dépend que des
+        vecteurs de support, supporte très bien 1\,152 dimensions, contrairement à l'analyse
+        discriminante qui doit estimer une covariance de grande taille.
+  \item \textbf{L'information est localisée} sur le contour de la silhouette : 30 composantes
+        suffisent pour dépasser 87\,\%.
+\end{itemize}
+\end{retenir}
+
+%==============================================================================
+\section{Limites et perspectives}
+%==============================================================================
+
+\begin{tcolorbox}[enhanced,breakable,colback=white,colframe=bluelight,boxrule=.8pt,arc=3pt,
+   left=10pt,right=10pt,top=6pt,bottom=6pt]
+\sffamily\small
+\begin{itemize}[leftmargin=1.2em,itemsep=4pt]
+  \item \textbf{\color{navy}Blocs avec recouvrement} — dans la version complète de Dalal et Triggs,
+        les histogrammes sont normalisés par blocs de 2×2 cellules qui se recouvrent, ce qui rend le
+        descripteur plus robuste aux variations d'éclairage.
+  \item \textbf{\color{navy}Votes interpolés} — répartir le vote d'un pixel entre les deux bins voisins
+        évite les effets de seuil aux frontières des classes d'orientation.
+  \item \textbf{\color{navy}Réglage des hyperparamètres} — choisir $C$ et la largeur du noyau par
+        validation croisée plutôt qu'avec les valeurs par défaut.
+  \item \textbf{\color{navy}Évaluation plus robuste} — répéter le tirage 70/30 (validation croisée)
+        pour mesurer la variabilité des résultats.
+  \item \textbf{\color{navy}Détection dans une image complète} — faire glisser la fenêtre 64×128 sur
+        l'image à plusieurs échelles, puis fusionner les détections qui se chevauchent
+        (suppression des non-maxima).
+\end{itemize}
+\end{tcolorbox}
+
+%==============================================================================
+\section{Conclusion}
+%==============================================================================
+
+Dans ce TP, j'ai programmé en MATLAB l'ensemble de la chaîne de description HOG : calcul des
+gradients avec réplication des bords, histogrammes d'orientations pondérés par la norme et
+normalisés, puis visualisation des descripteurs. J'ai vérifié que la réplication supprime les faux
+contours du bord de l'image sans modifier l'intérieur, et que la taille du descripteur correspond
+bien à $9 \times (H/8) \times (W/8)$.
+
+L'évaluation sur 1\,600 imagettes montre que ces descripteurs sont très discriminants : si les trois
+premières composantes principales ne séparent pas les classes, un SVM linéaire atteint
+\acc{94,2\,\%} et un SVM à noyau gaussien \acc{98,1\,\%} de bonne classification. L'analyse
+discriminante linéaire, mal adaptée à cette grande dimension, ne dépasse pas 63,5\,\%. Enfin, la
+sélection par score de Fisher montre que l'information utile se concentre sur le contour de la
+silhouette : 30 composantes suffisent pour atteindre 87,7\,\%.
+
+\begin{center}
+\begin{tikzpicture}
+  \node[fill=blue,text=white,rounded corners=6pt,inner xsep=16pt,inner ysep=10pt,
+        font=\sffamily,align=center,blur shadow={shadow blur steps=5,shadow xshift=1pt,shadow yshift=-1.5pt}]
+   {\small HOG (cellules 8×8, 9 orientations) + SVM à noyau gaussien\\[3pt]
+    {\boldsans\Large 98,1\,\% de bonne classification}};
+\end{tikzpicture}
+\end{center}
+
+{\small\color{slate!80}\textit{Les résultats chiffrés de la partie 3 correspondent à un tirage
+aléatoire 70/30 ; ils varient légèrement d'un tirage à l'autre.}}
+
+\paragraph{Référence.} N. Dalal et B. Triggs, \emph{Histograms of Oriented Gradients for Human
+Detection}, IEEE CVPR, 2005.
+
+%==============================================================================
+\newpage
+\appendix
+\section{Annexe — Fonction hogfeatures.m}
+%==============================================================================
+
+\begin{matcode}{hogfeatures.m — calcul du descripteur HOG (version condensée, commentaires abrégés)}
+function hogs = hogfeatures(I, h, B, nbins)
+% I : image, h : filtre 1D, B : taille des cellules, nbins : nombre de bins
+I = double(I);
+if size(I,3) == 3, I = double(rgb2gray(uint8(I))); end
+[H, W] = size(I);
+if mod(H,B) ~= 0 || mod(W,B) ~= 0
+    error('La taille de l''image doit etre divisible par B');
+end
+hx = h(:)';   hy = h(:);                       % filtres horizontal et vertical
+
+% Réplication des bords, adaptée à la taille du filtre
+p  = floor(numel(h)/2);
+Ip = [repmat(I(:,1),1,p), I, repmat(I(:,end),1,p)];
+Ip = [repmat(Ip(1,:),p,1); Ip; repmat(Ip(end,:),p,1)];
+
+% Gradients, norme et orientation modulo pi
+Ix = conv2(Ip, hx, 'same');   Ix = Ix(p+1:end-p, p+1:end-p);
+Iy = conv2(Ip, hy, 'same');   Iy = Iy(p+1:end-p, p+1:end-p);
+G  = sqrt(Ix.^2 + Iy.^2);
+Or = mod(atan2(Iy, Ix), pi);
+idx = min(max(floor(Or / (pi/nbins)) + 1, 1), nbins);
+
+% Histogramme pondéré et normalisé de chaque cellule B x B
+nL = H/B;  nC = W/B;  hogs = zeros(1, nL*nC*nbins);  c = 0;
+for i = 1:nL
+    for j = 1:nC
+        rows = (i-1)*B+1 : i*B;   cols = (j-1)*B+1 : j*B;
+        hc = accumarray(reshape(idx(rows,cols),[],1), ...
+                        reshape(G(rows,cols),[],1), [nbins 1])';
+        n = norm(hc);
+        if n > 0, hc = hc / n; end
+        hogs(c*nbins+1 : (c+1)*nbins) = hc;
+        c = c + 1;
+    end
+end
+end
+\end{matcode}
+
+\subsection*{Organisation du dépôt}
+\vspace{-4pt}
+
+\begin{center}
+\begin{forest}
+  for tree={font=\ttfamily\footnotesize,grow'=0,folder,draw=none,
+     edge={blue!60,line width=.8pt},s sep=0pt,inner sep=1.6pt,text=slate},
+  where level=0{font=\ttfamily\footnotesize\bfseries,text=navy}{}
+  [detection-pietons-hog/
+    [README.md]
+    [src/,text=blue [run\_all.m{,} tp\_partie1\_gradients.m{,} tp\_partie2\_hog.m{,} tp\_partie3\_classification.m]
+                    [hogfeatures.m{,} visuHOG.m{,} sauverFig.m]]
+    [data/,text=blue [Carre1.png{,} person.png{,} gantrycrane.png] [pos/ (800 images)] [neg/ (800 images)]]
+    [figures/,text=blue]
+    [report/,text=blue [rapport.pdf] [latex/]]
+  ]
+\end{forest}
+\end{center}
+
+\end{document}
